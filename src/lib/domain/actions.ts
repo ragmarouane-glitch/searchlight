@@ -72,7 +72,7 @@ export function weeklyActions(input: ActionInput, limit = 5): Action[] {
     out.push({
       kind: "bot_access",
       title: "No AI crawler visits recorded",
-      detail: "Check that robots.txt and your firewall allow OAI-SearchBot, Claude-SearchBot and PerplexityBot, so AI search engines can read your pages.",
+      detail: "Install the AI bot logger if it isn't set up yet. If it is, check that robots.txt and your firewall allow OAI-SearchBot, Claude-SearchBot and PerplexityBot, so AI search engines can read your pages.",
       priority: 75,
     });
   }

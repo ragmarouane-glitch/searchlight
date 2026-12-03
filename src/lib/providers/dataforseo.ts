@@ -2,7 +2,7 @@ import type { RankLookup, RankQuery, SerpProvider } from "./types";
 import { hostMatches } from "@/lib/domain/visibility";
 
 /** DataForSEO location names for the countries we support first. Extend as we expand. */
-const LOCATION_NAMES: Record<string, string> = {
+export const LOCATION_NAMES: Record<string, string> = {
   US: "United States",
   GB: "United Kingdom",
   CA: "Canada",

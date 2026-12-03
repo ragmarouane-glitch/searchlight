@@ -1,41 +1,20 @@
-import Link from "next/link";
-import { Suspense } from "react";
-import { notFound } from "next/navigation";
-import { connection } from "next/server";
-import { getProject } from "@/lib/data/store";
-import { buildReport, RUNS_PER_PROMPT } from "@/lib/report";
+import type { ProjectReport } from "@/lib/report";
+import { RUNS_PER_PROMPT } from "@/lib/report";
 import { AI_ENGINES, ENGINE_LABELS } from "@/lib/domain/types";
-import { Card, Meter, RankChange, ScoreRing, Stat, pct } from "@/components/ui";
+import { Card, Meter, RankChange, ScoreRing, Stat, pct } from "./ui";
 
-export default function ProjectPage(props: PageProps<"/dashboard/[projectId]">) {
+/** The report body, shared by the agency dashboard and the white-label client report. */
+export function ReportView({ report: r }: { report: ProjectReport }) {
+  const project = r.project;
   return (
-    <Suspense fallback={<p className="mx-auto max-w-6xl px-6 py-8 text-sm text-slate-500">Loading report…</p>}>
-      <ProjectReportView params={props.params} />
-    </Suspense>
-  );
-}
-
-async function ProjectReportView({ params }: { params: Promise<{ projectId: string }> }) {
-  await connection();
-  const { projectId } = await params;
-  const project = getProject(projectId);
-  if (!project) notFound();
-  const r = await buildReport(project);
-
-  return (
-    <div className="mx-auto max-w-6xl px-6 py-8 space-y-6">
-      <div>
-        <Link href="/dashboard" className="text-sm text-slate-500 hover:text-slate-800">← All clients</Link>
-        <h1 className="text-2xl font-semibold mt-1">{project.name}</h1>
-        <p className="text-slate-500 text-sm">{project.brand.domain} · {project.country} · {project.language.toUpperCase()}</p>
-      </div>
+    <div className="space-y-6">
 
       <Card>
         <div className="flex flex-wrap items-center gap-8">
           <ScoreRing score={r.score} />
-          <Stat label="Search visibility" value={pct(r.searchVisibility)} hint={`${r.ranks.length} keywords`} />
+          <Stat label="Search visibility" value={pct(r.searchVisibility)} hint={`${r.ranks.length} keyword${r.ranks.length === 1 ? "" : "s"}`} />
           <Stat label="AI mention rate" value={pct(r.ai.mentionRate)} hint={`${r.ai.runs} answers checked`} />
-          <Stat label="AI share of voice" value={pct(r.ai.shareOfVoice)} hint={`vs ${project.competitors.length} competitors`} />
+          <Stat label="AI share of voice" value={pct(r.ai.shareOfVoice)} hint={`vs ${project.competitors.length} competitor${project.competitors.length === 1 ? "" : "s"}`} />
           <Stat label="AI crawler visits" value={r.bots.totalCrawls} hint="last 7 days" />
         </div>
       </Card>

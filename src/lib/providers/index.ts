@@ -1,4 +1,6 @@
 import type { Brand } from "@/lib/domain/types";
+import { AI_ENGINES } from "@/lib/domain/types";
+import { LiveAiEngineProvider, liveEngines } from "./ai-live";
 import { DataForSeoSerpProvider } from "./dataforseo";
 import { MockAiEngineProvider, MockSerpProvider } from "./mock";
 import type { AiEngineProvider, SerpProvider } from "./types";
@@ -14,14 +16,17 @@ export function getSerpProvider(): SerpProvider {
   return new MockSerpProvider();
 }
 
-/**
- * AI engines stay on mock data for now. Live runners (OpenAI, Gemini, Perplexity,
- * DataForSEO AI Overview) are the next step once API keys exist.
- */
+/** Live runner per engine where an API key exists; mock answers for the others. */
 export function getAiEngineProvider(knownBrands: Brand[]): AiEngineProvider {
-  return new MockAiEngineProvider(knownBrands);
+  const mock = new MockAiEngineProvider(knownBrands);
+  return liveEngines().length ? new LiveAiEngineProvider(mock) : mock;
 }
 
-export function dataMode(): "live" | "mock" {
-  return process.env.DATAFORSEO_LOGIN && process.env.DATAFORSEO_PASSWORD ? "live" : "mock";
+/** "live" when every data source is connected, "mock" when none is, "partial" otherwise. */
+export function dataMode(): "live" | "mock" | "partial" {
+  const serp = Boolean(process.env.DATAFORSEO_LOGIN && process.env.DATAFORSEO_PASSWORD);
+  const engines = liveEngines().length;
+  if (serp && engines === AI_ENGINES.length) return "live";
+  if (!serp && engines === 0) return "mock";
+  return "partial";
 }

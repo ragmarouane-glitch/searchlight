@@ -1,4 +1,4 @@
-import { addBotHit } from "@/lib/data/store";
+import { repo } from "@/lib/data";
 import { classifyReferrer, classifyUserAgent } from "@/lib/domain/bots";
 
 /**
@@ -29,7 +29,7 @@ export async function POST(request: Request) {
     return Response.json({ stored: false, reason: "not AI traffic" });
   }
 
-  const ok = addBotHit(projectId, {
+  const ok = await repo().addBotHit(projectId, {
     userAgent: userAgent.slice(0, 512),
     path: path.slice(0, 512),
     referrer: ref?.slice(0, 512) ?? null,

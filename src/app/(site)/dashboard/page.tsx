@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { listProjects } from "@/lib/data/store";
+import { currentWorkspaceId, repo } from "@/lib/data";
 import { buildReport } from "@/lib/report";
 import { Card, pct } from "@/components/ui";
 
@@ -10,8 +10,20 @@ export const metadata = { title: "Dashboard · Searchlight" };
 export default function DashboardPage() {
   return (
     <div className="mx-auto max-w-6xl px-6 py-8">
-      <h1 className="text-2xl font-semibold">Client sites</h1>
-      <p className="text-slate-600 mt-1">Search and AI visibility for every client, updated daily.</p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold">Client sites</h1>
+          <p className="text-slate-600 mt-1">Search and AI visibility for every client, updated daily.</p>
+        </div>
+        <div className="flex gap-2">
+          <Link href="/dashboard/settings" className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium hover:bg-slate-100">
+            Agency settings
+          </Link>
+          <Link href="/dashboard/new" className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">
+            + Add client
+          </Link>
+        </div>
+      </div>
       <Suspense fallback={<p className="mt-6 text-sm text-slate-500">Loading client data…</p>}>
         <ClientGrid />
       </Suspense>
@@ -21,7 +33,16 @@ export default function DashboardPage() {
 
 async function ClientGrid() {
   await connection();
-  const reports = await Promise.all(listProjects().map(buildReport));
+  const projects = await repo().listProjects(await currentWorkspaceId());
+  const reports = await Promise.all(projects.map(buildReport));
+  if (reports.length === 0) {
+    return (
+      <div className="mt-6 rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center">
+        <p className="font-medium">No clients yet</p>
+        <p className="text-sm text-slate-500 mt-1">Add your first client site to start tracking.</p>
+      </div>
+    );
+  }
   return (
       <div className="mt-6 grid gap-4 md:grid-cols-2">
         {reports.map((r) => (

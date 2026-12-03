@@ -19,8 +19,24 @@ export interface Brand {
   aliases?: string[];
 }
 
+/** An agency (or a business using the tool directly). Owns client projects. */
+export interface Workspace {
+  id: string;
+  name: string;
+  /** Shown on white-label client reports. */
+  reportBrandName: string;
+  /** Hex colour used on white-label reports. */
+  reportColor: string;
+  plan: PlanId;
+}
+
+export type PlanId = "freelancer" | "agency" | "agency_pro";
+
 export interface Project {
   id: string;
+  workspaceId: string;
+  /** Secret token for the shareable client report link. */
+  reportToken: string;
   name: string;
   brand: Brand;
   competitors: Brand[];

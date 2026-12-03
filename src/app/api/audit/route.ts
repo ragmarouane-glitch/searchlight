@@ -1,6 +1,12 @@
 import { AuditInputError, parseAuditInput, runAudit } from "@/lib/audit";
+import { clientIp, rateLimit } from "@/lib/rate-limit";
+
+const AUDITS_PER_HOUR = 5;
 
 export async function POST(request: Request) {
+  if (!rateLimit(`audit:${clientIp(request)}`, AUDITS_PER_HOUR, 3600_000)) {
+    return Response.json({ error: "You have run several audits in the last hour. Please try again later." }, { status: 429 });
+  }
   let body: unknown;
   try {
     body = await request.json();

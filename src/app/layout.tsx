@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Geist, Geist_Mono } from "next/font/google";
 import { dataMode } from "@/lib/providers";
 import "./globals.css";
@@ -13,28 +12,18 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
-  const mock = dataMode() === "mock";
+  const mode = dataMode();
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col bg-slate-50 text-slate-900">
-        {mock && (
-          <div className="bg-amber-100 text-amber-900 text-center text-sm py-1.5 px-4">
-            Demo mode: all numbers are sample data until API accounts are connected.
+        {mode !== "live" && (
+          <div className="bg-amber-100 text-amber-900 text-center text-sm py-1.5 px-4 print:hidden">
+            {mode === "mock"
+              ? "Demo mode: all numbers are sample data until API accounts are connected."
+              : "Partly demo: some data sources are not connected yet, so some numbers are sample data."}
           </div>
         )}
-        <header className="border-b border-slate-200 bg-white">
-          <nav className="mx-auto max-w-6xl flex items-center gap-6 px-6 h-14">
-            <Link href="/" className="font-semibold text-lg tracking-tight">
-              <span className="text-indigo-600">●</span> Searchlight
-            </Link>
-            <Link href="/" className="text-sm text-slate-600 hover:text-slate-900">Free AI audit</Link>
-            <Link href="/dashboard" className="text-sm text-slate-600 hover:text-slate-900">Dashboard</Link>
-          </nav>
-        </header>
-        <main className="flex-1">{children}</main>
-        <footer className="border-t border-slate-200 py-6 text-center text-xs text-slate-500">
-          Searchlight (working name)
-        </footer>
+        {children}
       </body>
     </html>
   );

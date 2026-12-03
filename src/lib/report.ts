@@ -12,11 +12,20 @@ import { summarizeHits, type BotSummary } from "@/lib/domain/bots";
 import { combinedScore, searchVisibility } from "@/lib/domain/scoring";
 import { weeklyActions, type Action } from "@/lib/domain/actions";
 import { getAiEngineProvider, getSerpProvider } from "@/lib/providers";
-import { getBotHits, keywordVolume } from "@/lib/data/store";
+import { liveEngines } from "@/lib/providers/ai-live";
+import { keywordVolume, repo } from "@/lib/data";
 import { seededRandom } from "@/lib/providers/mock/rng";
 
 /** Each prompt is asked this many times per engine; rates are averaged across runs. */
 export const RUNS_PER_PROMPT = 3;
+
+/** AI answers are reused for this many days (weekly checks keep API costs low). */
+const AI_CACHE_DAYS = Number(process.env.AI_CACHE_DAYS || 7);
+
+function answerCacheKey(engine: AiEngine, country: string, prompt: string, run: number): string {
+  const period = Math.floor(Date.now() / 864e5 / AI_CACHE_DAYS);
+  return [engine, country.toUpperCase(), period, run, prompt.trim().toLowerCase()].join("|");
+}
 
 export interface PromptRow {
   prompt: string;
@@ -47,6 +56,12 @@ function mockPrevious(position: number | null, key: string): number | null {
 export async function buildRanks(project: Project, device: Device = "desktop"): Promise<RankResult[]> {
   const serp = getSerpProvider();
   const checkedAt = new Date().toISOString();
+  const previous = await repo().previousRankSnapshot(project.id, checkedAt.slice(0, 10));
+  const previousPosition = (keyword: string, position: number | null): number | null => {
+    const prev = previous?.ranks.find((r) => r.keyword === keyword && r.device === device);
+    if (prev) return prev.position;
+    return serp.name === "mock" ? mockPrevious(position, `${project.id}|${keyword}`) : null;
+  };
   return Promise.all(
     project.keywords.map(async (keyword) => {
       const r = await serp.checkRank({
@@ -60,7 +75,7 @@ export async function buildRanks(project: Project, device: Device = "desktop"): 
         keyword,
         device,
         position: r.position,
-        previousPosition: serp.name === "mock" ? mockPrevious(r.position, `${project.id}|${keyword}`) : null,
+        previousPosition: previousPosition(keyword, r.position),
         url: r.url,
         volume: keywordVolume(keyword),
         hasAiOverview: r.hasAiOverview,
@@ -70,21 +85,41 @@ export async function buildRanks(project: Project, device: Device = "desktop"): 
   );
 }
 
-export async function runAiChecks(project: Project, engines: AiEngine[] = AI_ENGINES): Promise<AnswerAnalysis[]> {
+export async function runAiChecks(
+  project: Project,
+  options: { engines?: AiEngine[]; runs?: number } = {},
+): Promise<AnswerAnalysis[]> {
+  const engines = options.engines ?? AI_ENGINES;
+  const runs = options.runs ?? RUNS_PER_PROMPT;
   const ai = getAiEngineProvider([project.brand, ...project.competitors]);
-  const jobs: Promise<AnswerAnalysis>[] = [];
+  const store = repo();
+  // Only live answers are shared: they do not depend on who asks. Mock answers are built
+  // from the project's own brands, so they must never be reused for another project.
+  const live = new Set(liveEngines());
+
+  const ask = async (engine: AiEngine, prompt: string, run: number) => {
+    const key = answerCacheKey(engine, project.country, prompt, run);
+    let answer = live.has(engine) ? await store.getCachedAnswer(key) : undefined;
+    if (!answer) {
+      answer = await ai.ask({ engine, prompt, country: project.country, run });
+      if (live.has(engine)) await store.putCachedAnswer(key, answer);
+    }
+    return analyzeAnswer(answer, project.brand, project.competitors);
+  };
+
+  const jobs: Promise<AnswerAnalysis | null>[] = [];
   for (const prompt of project.prompts) {
     for (const engine of engines) {
-      for (let run = 0; run < RUNS_PER_PROMPT; run++) {
-        jobs.push(
-          ai
-            .ask({ engine, prompt, country: project.country, run })
-            .then((answer) => analyzeAnswer(answer, project.brand, project.competitors)),
-        );
+      for (let run = 0; run < runs; run++) {
+        // One failing engine call should not break the whole report.
+        jobs.push(ask(engine, prompt, run).catch((err) => {
+          console.error(`AI check failed (${engine})`, err);
+          return null;
+        }));
       }
     }
   }
-  return Promise.all(jobs);
+  return (await Promise.all(jobs)).filter((a): a is AnswerAnalysis => a !== null);
 }
 
 export async function buildReport(project: Project): Promise<ProjectReport> {
@@ -107,7 +142,8 @@ export async function buildReport(project: Project): Promise<ProjectReport> {
 
   const ai = aggregate(analyses, brandName);
   const gaps = citedSourceGaps(analyses, project.brand, project.competitors);
-  const bots = summarizeHits(getBotHits(project.id));
+  const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString();
+  const bots = summarizeHits(await repo().getBotHits(project.id, weekAgo));
 
   return {
     project,

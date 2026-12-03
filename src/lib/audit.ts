@@ -67,6 +67,8 @@ export async function runAudit(input: AuditInput): Promise<AuditResult> {
   ];
   const project: Project = {
     id: `audit-${input.domain}`,
+    workspaceId: "audit",
+    reportToken: "",
     name: brandName,
     brand: { name: brandName, domain: input.domain },
     competitors: PLACEHOLDER_COMPETITORS,
@@ -76,7 +78,8 @@ export async function runAudit(input: AuditInput): Promise<AuditResult> {
     prompts,
   };
 
-  const analyses = await runAiChecks(project);
+  // One run per prompt keeps the free audit cheap; paid tracking uses several runs.
+  const analyses = await runAiChecks(project, { runs: 1 });
   const byEngine = Object.fromEntries(
     AI_ENGINES.map((e) => [e, aggregate(analyses.filter((a) => a.engine === e), brandName)]),
   ) as Record<AiEngine, VisibilityStats>;
