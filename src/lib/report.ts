@@ -59,7 +59,29 @@ function mockPrevious(position: number | null, key: string): number | null {
   return Math.max(1, position + Math.round((rand() - 0.5) * 8));
 }
 
+/**
+ * Live rank checks cost money per keyword, so results are reused for the rest of the UTC day.
+ * Keyed by everything that changes the answer; concurrent page loads share one in-flight check.
+ */
+const rankCache: Map<string, Promise<RankResult[]>> =
+  ((globalThis as { __slRankCache?: Map<string, Promise<RankResult[]>> }).__slRankCache ??= new Map());
+
 export async function buildRanks(project: Project, device: Device = "desktop"): Promise<RankResult[]> {
+  const serp = getSerpProvider();
+  if (serp.name === "mock") return checkRanks(project, device);
+  const day = new Date().toISOString().slice(0, 10);
+  const key = [project.id, project.brand.domain, project.country, project.language, device, day, ...project.keywords].join("|");
+  let hit = rankCache.get(key);
+  if (!hit) {
+    hit = checkRanks(project, device);
+    rankCache.set(key, hit);
+    hit.catch(() => rankCache.delete(key)); // a failed check is retried next time
+    for (const k of rankCache.keys()) if (!k.includes(`|${day}|`)) rankCache.delete(k);
+  }
+  return hit;
+}
+
+async function checkRanks(project: Project, device: Device): Promise<RankResult[]> {
   const serp = getSerpProvider();
   const checkedAt = new Date().toISOString();
   const previous = await repo().previousRankSnapshot(project.id, checkedAt.slice(0, 10));
@@ -70,13 +92,13 @@ export async function buildRanks(project: Project, device: Device = "desktop"): 
   };
   return Promise.all(
     project.keywords.map(async (keyword) => {
-      const r = await serp.checkRank({
-        keyword,
-        domain: project.brand.domain,
-        country: project.country,
-        language: project.language,
-        device,
-      });
+      // One failed lookup shouldn't take the whole page down: show it as not ranking.
+      const r = await serp
+        .checkRank({ keyword, domain: project.brand.domain, country: project.country, language: project.language, device })
+        .catch((err: unknown) => {
+          console.error(`Rank check failed for "${keyword}":`, err instanceof Error ? err.message : err);
+          return { position: null, url: null, hasAiOverview: false };
+        });
       return {
         keyword,
         device,
