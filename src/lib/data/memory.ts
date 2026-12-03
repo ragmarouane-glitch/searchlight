@@ -71,7 +71,7 @@ function seedBotHits(projectId: string): BotHit[] {
   const paths = ["/", "/pricing", "/blog", "/features", "/about", "/compare"];
   const hits: BotHit[] = [];
   const now = Date.now();
-  const count = 60 + Math.floor(rand() * 120);
+  const count = 30 + Math.floor(rand() * 220);
   for (let i = 0; i < count; i++) {
     const at = new Date(now - Math.floor(rand() * 7 * 864e5)).toISOString();
     if (rand() < 0.75) {

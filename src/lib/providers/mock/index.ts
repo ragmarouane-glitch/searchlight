@@ -19,8 +19,10 @@ export class MockSerpProvider implements SerpProvider {
 
   async checkRank(q: RankQuery): Promise<RankLookup> {
     const rand = seededRandom(`${q.domain}|${q.keyword}|${q.country}|${q.device}`);
+    // Each demo domain gets its own overall strength, so demo clients look different.
+    const strength = 0.3 + seededRandom(`strength|${q.domain}`)() * 0.7;
     const roll = rand();
-    const position = roll < 0.12 ? null : Math.max(1, Math.round(1 + rand() * rand() * 40));
+    const position = roll < 0.12 ? null : Math.max(1, Math.round(1 + rand() * rand() * 40 * (1.3 - strength)));
     const slug = q.keyword.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
     return {
       position,
@@ -44,7 +46,7 @@ export class MockAiEngineProvider implements AiEngineProvider {
     const [client, ...others] = this.brands.length ? this.brands : [{ name: "Example Co", domain: "example.com" }];
     // Each engine/prompt pair gets its own stable chance of naming the client (15% to 75%),
     // so the demo shows realistic gaps instead of the client winning everywhere.
-    const clientChance = 0.15 + seededRandom(`${q.engine}|${q.prompt}|chance`)() * 0.6;
+    const clientChance = 0.1 + seededRandom(`${client.domain}|${q.engine}|${q.prompt}|chance`)() * 0.75;
     const rivals = shuffle(rand, others).slice(0, Math.min(others.length, 1 + Math.floor(rand() * 3)));
     const chosen = rand() < clientChance ? shuffle(rand, [client, ...rivals]) : rivals;
     if (chosen.length === 0) chosen.push(client);
