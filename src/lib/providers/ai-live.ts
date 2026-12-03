@@ -9,7 +9,7 @@ import { LOCATION_NAMES } from "./dataforseo";
  */
 
 const OPENAI_MODEL = () => process.env.OPENAI_MODEL || "gpt-6.2-astra";
-const GEMINI_MODEL = () => process.env.GEMINI_MODEL || "gemini-3.8-flash";
+const GEMINI_MODEL = () => process.env.GEMINI_MODEL || "gemini-3.5-flash";
 const PERPLEXITY_EFFORT = () => process.env.PERPLEXITY_EFFORT || "fast";
 
 async function postJson(url: string, headers: Record<string, string>, body: unknown): Promise<unknown> {
