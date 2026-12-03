@@ -3,8 +3,12 @@ import { AI_ENGINES } from "@/lib/domain/types";
 import {
   aggregate,
   analyzeAnswer,
+  brandLeaderboard,
   citedSourceGaps,
+  topCitedSources,
   type AnswerAnalysis,
+  type BrandVisibility,
+  type CitedSource,
   type SourceGap,
   type VisibilityStats,
 } from "@/lib/domain/visibility";
@@ -41,6 +45,8 @@ export interface ProjectReport {
   prompts: PromptRow[];
   ranks: RankResult[];
   gaps: SourceGap[];
+  sources: CitedSource[];
+  leaderboard: BrandVisibility[];
   bots: BotSummary;
   actions: Action[];
   generatedAt: string;
@@ -154,6 +160,8 @@ export async function buildReport(project: Project): Promise<ProjectReport> {
     prompts,
     ranks,
     gaps,
+    sources: topCitedSources(analyses, project.brand, project.competitors),
+    leaderboard: brandLeaderboard(analyses, project.brand, project.competitors),
     bots,
     actions: weeklyActions({ ranks, byEngine, gaps, bots }),
     generatedAt: new Date().toISOString(),

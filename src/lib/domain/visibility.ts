@@ -159,3 +159,56 @@ export function citedSourceGaps(
     .map(([host, g]) => ({ host, count: g.count, competitors: [...g.competitors].sort() }))
     .sort((a, b) => b.count - a.count || a.host.localeCompare(b.host));
 }
+
+export interface CitedSource {
+  host: string;
+  /** Answers that cited this host at least once. */
+  answers: number;
+  /** answers / all answers checked, 0..1. */
+  share: number;
+  /** "you", a competitor's name, or null for third-party sites. */
+  owner: string | null;
+}
+
+/** The sites AI engines cite most often across all checked answers. */
+export function topCitedSources(analyses: AnswerAnalysis[], brand: Brand, competitors: Brand[]): CitedSource[] {
+  const counts = new Map<string, number>();
+  for (const a of analyses) for (const host of new Set(a.citedHosts)) counts.set(host, (counts.get(host) ?? 0) + 1);
+  const ownerOf = (host: string): string | null => {
+    if (hostMatches(host, brand.domain)) return "you";
+    return competitors.find((c) => hostMatches(host, c.domain))?.name ?? null;
+  };
+  return [...counts.entries()]
+    .map(([host, n]) => ({ host, answers: n, share: analyses.length ? n / analyses.length : 0, owner: ownerOf(host) }))
+    .sort((a, b) => b.answers - a.answers || a.host.localeCompare(b.host));
+}
+
+export interface BrandVisibility {
+  name: string;
+  domain: string;
+  isClient: boolean;
+  /** Share of answers mentioning or citing the brand, 0..1. */
+  mentionRate: number;
+  /** Mentions of this brand / mentions of all tracked brands, 0..1. */
+  shareOfVoice: number;
+  avgPosition: number | null;
+}
+
+/** Client and competitors side by side, ordered by share of voice. */
+export function brandLeaderboard(analyses: AnswerAnalysis[], brand: Brand, competitors: Brand[]): BrandVisibility[] {
+  const total = analyses.reduce((n, a) => n + a.mentioned.length, 0);
+  return [brand, ...competitors]
+    .map((b) => {
+      const hits = analyses.filter((a) => a.mentioned.includes(b.name));
+      const positions = hits.map((a) => a.mentioned.indexOf(b.name) + 1);
+      return {
+        name: b.name,
+        domain: b.domain,
+        isClient: b === brand,
+        mentionRate: analyses.length ? hits.length / analyses.length : 0,
+        shareOfVoice: total ? hits.length / total : 0,
+        avgPosition: positions.length ? positions.reduce((s, p) => s + p, 0) / positions.length : null,
+      };
+    })
+    .sort((a, b) => b.shareOfVoice - a.shareOfVoice || a.name.localeCompare(b.name));
+}

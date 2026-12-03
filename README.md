@@ -60,3 +60,9 @@ row-level security. Until Supabase Auth is connected, `/login` is a demo picker 
 1. Supabase: auth, a `SupabaseRepository`, workspace sign-up.
 2. Background job queue for AI checks (instead of running them on first page view).
 3. Stripe billing, Resend emails (weekly action list, audit results), alerts.
+
+## Client workspace
+
+Each site opens in a workspace with a grouped left menu (Site performance, Competitive analysis, Keyword research, Content, Link building). The **Domain overview** shows AI search (visibility score, mentions and cited pages per engine) next to SEO metrics (authority, organic and paid traffic, keywords, referring domains, backlinks), with country and device filters, distribution by country, top cited sources, a traffic chart and keyword positions. Clients see the same workspace for their own sites in the portal, read-only.
+
+Domain metrics come from `SeoMetricsProvider` (`src/lib/providers`). It is mock data for now; DataForSEO Labs and Backlinks plug in behind the same interface with the existing `DATAFORSEO_*` keys.

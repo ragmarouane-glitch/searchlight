@@ -3,7 +3,8 @@ import { AI_ENGINES } from "@/lib/domain/types";
 import { LiveAiEngineProvider, liveEngines } from "./ai-live";
 import { DataForSeoSerpProvider } from "./dataforseo";
 import { MockAiEngineProvider, MockSerpProvider } from "./mock";
-import type { AiEngineProvider, SerpProvider } from "./types";
+import type { AiEngineProvider, SeoMetricsProvider, SerpProvider } from "./types";
+import { MockSeoMetricsProvider } from "./mock/seo";
 
 /**
  * Real providers are used only when their credentials are set; everything else
@@ -29,4 +30,12 @@ export function dataMode(): "live" | "mock" | "partial" {
   if (serp && engines === AI_ENGINES.length) return "live";
   if (!serp && engines === 0) return "mock";
   return "partial";
+}
+
+/**
+ * Domain metrics (authority, traffic, keywords, backlinks). Mock until the DataForSEO
+ * Labs and Backlinks APIs are wired in; those use the same DATAFORSEO_* credentials.
+ */
+export function getSeoMetricsProvider(): SeoMetricsProvider {
+  return new MockSeoMetricsProvider();
 }
