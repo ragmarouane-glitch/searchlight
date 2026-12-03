@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Suspense } from "react";
+import { UserMenu } from "@/components/UserMenu";
 
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -10,7 +12,11 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
           </Link>
           <Link href="/" className="text-sm text-slate-600 hover:text-slate-900">Free AI audit</Link>
           <Link href="/pricing" className="text-sm text-slate-600 hover:text-slate-900">Pricing</Link>
-          <Link href="/dashboard" className="text-sm text-slate-600 hover:text-slate-900">Dashboard</Link>
+          <div className="ml-auto">
+            <Suspense fallback={null}>
+              <UserMenu />
+            </Suspense>
+          </div>
         </nav>
       </header>
       <main className="flex-1">{children}</main>

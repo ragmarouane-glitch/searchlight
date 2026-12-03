@@ -2,7 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { currentWorkspaceId, repo } from "@/lib/data";
+import { repo } from "@/lib/data";
+import { canManageProject } from "@/lib/auth/access";
+import { requireStaff } from "@/lib/auth/session";
 import { buildReport } from "@/lib/report";
 import { ReportView } from "@/components/ReportView";
 
@@ -18,9 +20,10 @@ export default function ProjectPage(props: PageProps<"/dashboard/[projectId]">) 
 
 async function ProjectReportView({ params }: { params: Promise<{ projectId: string }> }) {
   await connection();
+  const viewer = await requireStaff();
   const { projectId } = await params;
   const project = await repo().getProject(projectId);
-  if (!project || project.workspaceId !== (await currentWorkspaceId())) notFound();
+  if (!project || !canManageProject(viewer, project)) notFound();
   const report = await buildReport(project);
 
   return (

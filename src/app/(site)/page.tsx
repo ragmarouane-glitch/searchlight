@@ -36,8 +36,8 @@ export default function Home() {
           ))}
         </div>
         <div className="mt-10 text-center">
-          <Link href="/dashboard" className="inline-block rounded-lg border border-slate-300 bg-white px-5 py-2.5 font-medium hover:bg-slate-100">
-            See the agency dashboard demo →
+          <Link href="/login" className="inline-block rounded-lg border border-slate-300 bg-white px-5 py-2.5 font-medium hover:bg-slate-100">
+            Try the demo: agency and client views →
           </Link>
         </div>
       </section>

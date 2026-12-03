@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { repo } from "@/lib/data";
+import { canViewProject } from "@/lib/auth/access";
+import { getViewer } from "@/lib/auth/session";
 import { buildReport } from "@/lib/report";
 import { ReportView } from "@/components/ReportView";
 import { PrintButton } from "@/components/PrintButton";
@@ -12,7 +14,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-/** White-label client report, reached through the project's secret share link. */
+/** White-label client report, reached through the project's secret report link. */
 export default function ClientReportPage(props: PageProps<"/r/[token]">) {
   return (
     <main className="flex-1 mx-auto w-full max-w-5xl px-6 py-8">
@@ -27,7 +29,9 @@ async function ClientReport({ params }: { params: Promise<{ token: string }> }) 
   await connection();
   const { token } = await params;
   const project = token ? await repo().getProjectByReportToken(token) : undefined;
-  if (!project) notFound();
+  // The link works for everyone only when the agency turned the public link on;
+  // otherwise only signed-in people with access to this site can open it.
+  if (!project || !(project.shareLinkEnabled || canViewProject(await getViewer(), project))) notFound();
   const [workspace, report] = await Promise.all([repo().getWorkspace(project.workspaceId), buildReport(project)]);
   const brand = workspace?.reportBrandName ?? "Your agency";
   const color = /^#[0-9a-f]{6}$/i.test(workspace?.reportColor ?? "") ? workspace!.reportColor : "#4f46e5";

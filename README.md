@@ -29,6 +29,18 @@ to switch providers to live data, one source at a time:
 Live AI answers are cached for `AI_CACHE_DAYS` (default 7) and shared across clients that track
 the same prompt, so a page view never triggers a new paid call within that window.
 
+## Who sees what
+
+| Role | Sees | Can change |
+| --- | --- | --- |
+| Agency staff (workspace member) | Every client in their own agency | Clients, client access, branding |
+| Client user | Only the site(s) the agency gave them, at `/portal` | Nothing (read-only) |
+| Anyone else | Nothing, except a report whose public link the agency turned on (off by default) | Nothing |
+
+Rules live in `src/lib/auth/access.ts` and are checked in every page and server action;
+`supabase/migrations/0002_client_access.sql` enforces the same rules in the database with
+row-level security. Until Supabase Auth is connected, `/login` is a demo picker of sample users.
+
 ## Layout
 
 | Path | What |

@@ -45,6 +45,11 @@ export interface Project {
   language: string;
   keywords: string[];
   prompts: string[];
+  /**
+   * When true, anyone with the report link can open the report without signing in.
+   * Off by default: clients sign in to their own portal instead.
+   */
+  shareLinkEnabled?: boolean;
 }
 
 /** One raw answer from an AI engine for one prompt run. */
@@ -75,4 +80,24 @@ export interface BotHit {
   path: string;
   referrer?: string | null;
   at: string;
+}
+
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+}
+
+export type WorkspaceRole = "owner" | "member";
+
+export interface WorkspaceMembership {
+  userId: string;
+  workspaceId: string;
+  role: WorkspaceRole;
+}
+
+/** A client user's read-only access to one project (their own site). */
+export interface ClientAccess {
+  userId: string;
+  projectId: string;
 }

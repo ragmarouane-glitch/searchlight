@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { currentWorkspaceId, repo } from "@/lib/data";
+import { repo } from "@/lib/data";
+import { requireStaff } from "@/lib/auth/session";
 import { buildReport } from "@/lib/report";
 import { Card, pct } from "@/components/ui";
 
@@ -33,7 +34,8 @@ export default function DashboardPage() {
 
 async function ClientGrid() {
   await connection();
-  const projects = await repo().listProjects(await currentWorkspaceId());
+  const viewer = await requireStaff();
+  const projects = await repo().listProjects(viewer.workspaceId);
   const reports = await Promise.all(projects.map(buildReport));
   if (reports.length === 0) {
     return (

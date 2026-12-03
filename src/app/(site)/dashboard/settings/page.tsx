@@ -2,7 +2,8 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { BrandingForm } from "@/components/BrandingForm";
-import { currentWorkspaceId, repo } from "@/lib/data";
+import { repo } from "@/lib/data";
+import { requireStaff } from "@/lib/auth/session";
 import { getPlan } from "@/lib/plans";
 
 export const metadata = { title: "Agency settings · Searchlight" };
@@ -21,7 +22,8 @@ export default function AgencySettingsPage() {
 
 async function Settings() {
   await connection();
-  const workspace = await repo().getWorkspace(await currentWorkspaceId());
+  const viewer = await requireStaff();
+  const workspace = await repo().getWorkspace(viewer.workspaceId);
   if (!workspace) return <p>Workspace not found.</p>;
   const plan = getPlan(workspace.plan);
   return (

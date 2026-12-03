@@ -1,11 +1,19 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import type { AiAnswer, BotHit, Project, Workspace } from "@/lib/domain/types";
+import type { AiAnswer, BotHit, ClientAccess, Project, User, Workspace, WorkspaceMembership } from "@/lib/domain/types";
 import { AI_BOTS, AI_REFERRERS } from "@/lib/domain/bots";
 import { pick, seededRandom } from "@/lib/providers/mock/rng";
 import type { ProjectInput, Repository, StoredRankSnapshot } from "./repository";
 
-/** The single demo workspace used until accounts and auth exist. */
+/** The demo agency workspace used until real sign-up exists. */
 export const DEMO_WORKSPACE_ID = "demo-agency";
+
+/** Fictional demo users for the demo sign-in screen. */
+export const DEMO_USERS: User[] = [
+  { id: "u-agency-owner", email: "owner@demo-agency.example", name: "Sara (Demo Agency owner)" },
+  { id: "u-brightdesk", email: "client@brightdesk.example", name: "Brightdesk (client)" },
+  { id: "u-greenleaf", email: "client@greenleafdental.example", name: "Greenleaf Dental (client)" },
+  { id: "u-other-agency", email: "owner@other-agency.example", name: "Omar (Other Agency owner)" },
+];
 
 function newToken(): string {
   return randomBytes(18).toString("base64url");
@@ -78,6 +86,9 @@ function seedBotHits(projectId: string): BotHit[] {
 }
 
 interface MemoryState {
+  users: Map<string, User>;
+  memberships: WorkspaceMembership[];
+  clientAccess: ClientAccess[];
   workspaces: Map<string, Workspace>;
   projects: Map<string, Project>;
   snapshots: StoredRankSnapshot[];
@@ -86,7 +97,7 @@ interface MemoryState {
 }
 
 function freshState(seed: boolean): MemoryState {
-  const state: MemoryState = { workspaces: new Map(), projects: new Map(), snapshots: [], botHits: new Map(), answers: new Map() };
+  const state: MemoryState = { users: new Map(), memberships: [], clientAccess: [], workspaces: new Map(), projects: new Map(), snapshots: [], botHits: new Map(), answers: new Map() };
   if (seed) {
     state.workspaces.set(DEMO_WORKSPACE_ID, {
       id: DEMO_WORKSPACE_ID,
@@ -99,6 +110,13 @@ function freshState(seed: boolean): MemoryState {
       state.projects.set(p.id, p);
       state.botHits.set(p.id, seedBotHits(p.id));
     }
+    for (const u of DEMO_USERS) state.users.set(u.id, u);
+    state.memberships.push({ userId: "u-agency-owner", workspaceId: DEMO_WORKSPACE_ID, role: "owner" });
+    state.clientAccess.push({ userId: "u-brightdesk", projectId: "brightdesk" });
+    state.clientAccess.push({ userId: "u-greenleaf", projectId: "greenleaf-dental" });
+    // A second agency, to show that agencies cannot see each other's clients.
+    state.workspaces.set("other-agency", { id: "other-agency", name: "Other Agency", reportBrandName: "Other Agency", reportColor: "#0f766e", plan: "freelancer" });
+    state.memberships.push({ userId: "u-other-agency", workspaceId: "other-agency", role: "owner" });
   }
   return state;
 }
@@ -112,6 +130,56 @@ export class MemoryRepository implements Repository {
 
   constructor(options: { seed?: boolean } = {}) {
     this.state = freshState(options.seed ?? true);
+  }
+
+  async getUser(id: string) {
+    return this.state.users.get(id);
+  }
+
+  async getUserByEmail(email: string) {
+    const e = email.trim().toLowerCase();
+    return [...this.state.users.values()].find((u) => u.email.toLowerCase() === e);
+  }
+
+  async createUser(input: Omit<User, "id">) {
+    const user: User = { ...input, email: input.email.trim().toLowerCase(), id: randomUUID() };
+    this.state.users.set(user.id, user);
+    return user;
+  }
+
+  async listUsers() {
+    return [...this.state.users.values()];
+  }
+
+  async listMemberships(userId: string) {
+    return this.state.memberships.filter((m) => m.userId === userId);
+  }
+
+  async addMembership(m: WorkspaceMembership) {
+    if (!this.state.memberships.some((x) => x.userId === m.userId && x.workspaceId === m.workspaceId)) {
+      this.state.memberships.push(m);
+    }
+  }
+
+  async listClientAccessForUser(userId: string) {
+    return this.state.clientAccess.filter((a) => a.userId === userId);
+  }
+
+  async listClientUsers(projectId: string) {
+    return this.state.clientAccess
+      .filter((a) => a.projectId === projectId)
+      .map((a) => this.state.users.get(a.userId))
+      .filter((u): u is User => Boolean(u));
+  }
+
+  async grantClientAccess(projectId: string, userId: string) {
+    if (!this.state.clientAccess.some((a) => a.projectId === projectId && a.userId === userId)) {
+      this.state.clientAccess.push({ projectId, userId });
+    }
+  }
+
+  async revokeClientAccess(projectId: string, userId: string) {
+    this.state.clientAccess = this.state.clientAccess.filter((a) => !(a.projectId === projectId && a.userId === userId));
   }
 
   async getWorkspace(id: string) {
@@ -147,13 +215,20 @@ export class MemoryRepository implements Repository {
   async updateProject(id: string, input: ProjectInput) {
     const existing = this.state.projects.get(id);
     if (!existing) throw new Error(`Unknown project ${id}`);
-    const next: Project = { ...input, id, workspaceId: existing.workspaceId, reportToken: existing.reportToken };
+    const next: Project = {
+      ...input,
+      id,
+      workspaceId: existing.workspaceId,
+      reportToken: existing.reportToken,
+      shareLinkEnabled: input.shareLinkEnabled ?? existing.shareLinkEnabled,
+    };
     this.state.projects.set(id, next);
     return next;
   }
 
   async deleteProject(id: string) {
     this.state.projects.delete(id);
+    this.state.clientAccess = this.state.clientAccess.filter((a) => a.projectId !== id);
     this.state.botHits.delete(id);
     this.state.snapshots = this.state.snapshots.filter((s) => s.projectId !== id);
   }

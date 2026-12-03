@@ -1,4 +1,4 @@
-import type { AiAnswer, BotHit, Project, RankResult, Workspace } from "@/lib/domain/types";
+import type { AiAnswer, BotHit, ClientAccess, Project, RankResult, User, Workspace, WorkspaceMembership } from "@/lib/domain/types";
 
 export type ProjectInput = Omit<Project, "id" | "workspaceId" | "reportToken">;
 
@@ -14,6 +14,20 @@ export interface StoredRankSnapshot {
  * (see supabase/migrations for the matching schema).
  */
 export interface Repository {
+  getUser(id: string): Promise<User | undefined>;
+  getUserByEmail(email: string): Promise<User | undefined>;
+  createUser(input: Omit<User, "id">): Promise<User>;
+  /** Demo sign-in only: every user, to pick one from a list. */
+  listUsers(): Promise<User[]>;
+
+  listMemberships(userId: string): Promise<WorkspaceMembership[]>;
+  addMembership(m: WorkspaceMembership): Promise<void>;
+
+  listClientAccessForUser(userId: string): Promise<ClientAccess[]>;
+  listClientUsers(projectId: string): Promise<User[]>;
+  grantClientAccess(projectId: string, userId: string): Promise<void>;
+  revokeClientAccess(projectId: string, userId: string): Promise<void>;
+
   getWorkspace(id: string): Promise<Workspace | undefined>;
   updateWorkspace(id: string, patch: Partial<Omit<Workspace, "id">>): Promise<Workspace>;
 
